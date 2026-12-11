@@ -94,6 +94,7 @@ export async function POST(request: Request) {
   }
 
   const topic = requiredText(body.topic, 120)
+  const domain = requiredText(body.domain, 120)
   const chapter = requiredText(body.chapter, 120)
   const origin = requiredText(body.origin, 120)
   const promptText = requiredText(body.prompt_text, 10000)
@@ -105,6 +106,9 @@ export async function POST(request: Request) {
 
   if (
     !topic
+    || topic !== "Matematica"
+    || !domain
+    || !["Algebră", "Geometrie"].includes(domain)
     || !chapter
     || !origin
     || !promptText
@@ -148,6 +152,7 @@ export async function POST(request: Request) {
 
   const { error } = await authorization.supabase.from("exercises").insert({
     topic,
+    domain,
     chapter,
     grade,
     origin,

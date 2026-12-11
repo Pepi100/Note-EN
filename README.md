@@ -48,6 +48,8 @@ Administrators can then use `/admin/exercises` to add exercises. The form suppor
 
 Run [`supabase/submit-exercise.sql`](./supabase/submit-exercise.sql) in the Supabase SQL Editor to enable private exercise progress and secure answer submissions. The `/pregatire/exercitii` page lists exercises and filters them by subject, grade, chapter, origin, and answer type. Exercises display their number and subject beside the grade, and math between `$...$`, `$$...$$`, `\(...\)`, or `\[...\]` delimiters is rendered with KaTeX. Multiple-choice exercises are displayed as **Grilă** and show their four stored options. Signed-in users can submit answers; the database checks them without exposing `correct_answer`, records attempts, marks correct answers as solved, and increments the user's profile count once per exercise. The profile page shows the user's latest 25 solved exercises, and progress rows are readable only by their owner.
 
+Run [`supabase/exercise-domains.sql`](./supabase/exercise-domains.sql) to add the `domain` column to exercises, migrate the existing Algebra/Geometry values to `domain`, set `topic` to `Matematica`, and rename the `Elemente geometrice fundamentale` chapter to `Elemente fundamentale`. The exercise page supports filtering by domain and sorting by domain.
+
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
 ## Learn More

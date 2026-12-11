@@ -16,7 +16,6 @@ interface ExerciseAnswerFormProps {
   answerType: string
   options: ExerciseOption[]
   optionsValid: boolean
-  initiallySolved: boolean
   canAnswer: boolean
 }
 
@@ -25,12 +24,10 @@ export function ExerciseAnswerForm({
   answerType,
   options,
   optionsValid,
-  initiallySolved,
   canAnswer,
 }: ExerciseAnswerFormProps) {
   const router = useRouter()
   const [answer, setAnswer] = useState("")
-  const [solved, setSolved] = useState(initiallySolved)
   const [submitting, setSubmitting] = useState(false)
   const [feedback, setFeedback] = useState<{ correct: boolean; message: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -57,7 +54,6 @@ export function ExerciseAnswerForm({
         throw new Error("Răspunsul serverului este invalid.")
       }
 
-      setSolved(result.isSolved)
       setFeedback({
         correct: result.isCorrect,
         message: result.isCorrect ? "Răspuns corect!" : "Răspuns greșit. Mai încearcă!",
@@ -94,14 +90,6 @@ export function ExerciseAnswerForm({
     )
   }
 
-  if (solved && !isMultipleChoice) {
-    return (
-      <Alert>
-        <AlertDescription>Ai rezolvat deja acest exercițiu.</AlertDescription>
-      </Alert>
-    )
-  }
-
   return (
     <form className="space-y-4" onSubmit={handleSubmit}>
       {isMultipleChoice ? (
@@ -109,7 +97,6 @@ export function ExerciseAnswerForm({
           aria-label="Alege un răspuns"
           className="space-y-2"
           value={answer}
-          disabled={solved}
           onValueChange={(value) => {
             setAnswer(value)
             setFeedback(null)
@@ -121,9 +108,7 @@ export function ExerciseAnswerForm({
               <Label
                 key={`${option.value}-${index}`}
                 htmlFor={id}
-                className={`flex items-start gap-3 rounded-md border bg-background px-4 py-3 font-normal ${
-                  solved ? "cursor-not-allowed opacity-70" : "cursor-pointer hover:bg-muted/50"
-                }`}
+                className="flex cursor-pointer items-start gap-3 rounded-md border bg-background px-4 py-3 font-normal hover:bg-muted/50"
               >
                 <RadioGroupItem id={id} value={option.value} className="mt-0.5" />
                 <span className="font-semibold">{option.label}.</span>
@@ -161,15 +146,9 @@ export function ExerciseAnswerForm({
         </Alert>
       )}
 
-      {solved ? (
-        <Alert>
-          <AlertDescription>Ai rezolvat deja acest exercițiu.</AlertDescription>
-        </Alert>
-      ) : (
-        <Button type="submit" disabled={submitting || !answer.trim()}>
-          {submitting ? "Se verifică..." : "Trimite răspunsul"}
-        </Button>
-      )}
+      <Button type="submit" disabled={submitting || !answer.trim()}>
+        {submitting ? "Se verifică..." : "Trimite răspunsul"}
+      </Button>
     </form>
   )
 }

@@ -48,3 +48,4 @@ next-env.d.ts
 !/supabase/profile-read.sql
 !/supabase/profile-signup.sql
 !/supabase/submit-exercise.sql
+!/supabase/exercise-domains.sql

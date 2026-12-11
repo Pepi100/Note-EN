@@ -2,7 +2,9 @@ import { createClient } from "@/lib/supabase/server"
 import type { Exercise } from "@/lib/exercise-utils"
 
 const exerciseColumns =
-  "id, exercise_number, topic, chapter, grade, origin, prompt_text, additional_text, image_url, answer_type, options"
+  "id, exercise_number, topic, domain, chapter, grade, origin, prompt_text, additional_text, image_url, answer_type, options"
+const exerciseListColumns =
+  "id, exercise_number, topic, domain, chapter, grade, origin, prompt_text, answer_type"
 const exercisePageSize = 500
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -16,6 +18,7 @@ function parseExercise(value: unknown): Exercise | null {
     id,
     exercise_number,
     topic,
+    domain,
     chapter,
     grade,
     origin,
@@ -32,13 +35,14 @@ function parseExercise(value: unknown): Exercise | null {
     || !Number.isSafeInteger(exercise_number)
     || exercise_number < 1
     || typeof topic !== "string"
+    || typeof domain !== "string"
     || typeof chapter !== "string"
     || typeof grade !== "number"
     || !Number.isInteger(grade)
     || typeof origin !== "string"
     || typeof prompt_text !== "string"
-    || (additional_text !== null && typeof additional_text !== "string")
-    || (image_url !== null && typeof image_url !== "string")
+    || (additional_text != null && typeof additional_text !== "string")
+    || (image_url != null && typeof image_url !== "string")
     || typeof answer_type !== "string"
   ) {
     return null
@@ -48,29 +52,27 @@ function parseExercise(value: unknown): Exercise | null {
     id,
     exercise_number,
     topic,
+    domain,
     chapter,
     grade,
     origin,
     prompt_text,
-    additional_text,
-    image_url,
+    additional_text: additional_text ?? null,
+    image_url: image_url ?? null,
     answer_type,
-    options,
+    options: options ?? null,
   }
 }
 
 async function getCurrentUserId(supabase: ReturnType<typeof createClient>) {
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser()
+  const { data, error } = await supabase.auth.getClaims()
 
   if (error && error.name !== "AuthSessionMissingError") {
     console.error("Unable to verify the user for exercise progress:", error)
     return { error: "Sesiunea nu a putut fi verificată.", userId: null }
   }
 
-  return { error: null, userId: user?.id ?? null }
+  return { error: null, userId: data?.claims?.sub ?? null }
 }
 
 async function getSolvedExerciseIds(userId: string | null, exerciseIds: string[]) {
@@ -80,6 +82,7 @@ async function getSolvedExerciseIds(userId: string | null, exerciseIds: string[]
 
   const supabase = createClient()
   const solvedIds = new Set<string>()
+  const queryStart = performance.now()
 
   for (let offset = 0; offset < exerciseIds.length; offset += exercisePageSize) {
     const { data, error } = await supabase
@@ -90,6 +93,9 @@ async function getSolvedExerciseIds(userId: string | null, exerciseIds: string[]
       .in("exercise_id", exerciseIds.slice(offset, offset + exercisePageSize))
 
     if (error) {
+      console.info(
+        `[exercise timings] Supabase progress query failed after ${(performance.now() - queryStart).toFixed(2)} ms`,
+      )
       console.error("Unable to load the user's exercise progress:", error)
       return { error: "Starea exercițiilor nu a putut fi încărcată.", solvedIds: new Set<string>() }
     }
@@ -99,36 +105,56 @@ async function getSolvedExerciseIds(userId: string | null, exerciseIds: string[]
     }
   }
 
+  console.info(
+    `[exercise timings] Supabase progress query: ${(performance.now() - queryStart).toFixed(2)} ms`,
+  )
   return { error: null, solvedIds }
 }
 
 export async function getExercises() {
   const supabase = createClient()
-  const { error: authError, userId } = await getCurrentUserId(supabase)
-  if (authError) return { error: authError, exercises: [], solvedIds: new Set<string>() }
+  const [authResult, rowsResult] = await Promise.all([
+    getCurrentUserId(supabase),
+    (async () => {
+      const rows: unknown[] = []
+      const queryStart = performance.now()
+      for (let offset = 0; ; offset += exercisePageSize) {
+        const { data, error } = await supabase
+          .from("exercises")
+          .select(exerciseListColumns)
+          .order("created_at", { ascending: false })
+          .range(offset, offset + exercisePageSize - 1)
 
-  const rows: unknown[] = []
-  for (let offset = 0; ; offset += exercisePageSize) {
-    const { data, error } = await supabase
-      .from("exercises")
-      .select(exerciseColumns)
-      .order("created_at", { ascending: false })
-      .range(offset, offset + exercisePageSize - 1)
-
-    if (error) {
-      console.error("Unable to load exercises:", error)
-      return {
-        error: "Exercițiile nu au putut fi încărcate.",
-        exercises: [],
-        solvedIds: new Set<string>(),
+        if (error) {
+          console.info(
+            `[exercise timings] Supabase exercises query failed after ${(performance.now() - queryStart).toFixed(2)} ms`,
+          )
+          return { rows: null, error }
+        }
+        rows.push(...data)
+        if (data.length < exercisePageSize) break
       }
-    }
 
-    rows.push(...data)
-    if (data.length < exercisePageSize) break
+      console.info(
+        `[exercise timings] Supabase exercises query: ${(performance.now() - queryStart).toFixed(2)} ms (${rows.length} rows)`,
+      )
+      return { rows, error: null }
+    })(),
+  ])
+  if (authResult.error) {
+    return { error: authResult.error, exercises: [], solvedIds: new Set<string>() }
+  }
+  if (rowsResult.error || !rowsResult.rows) {
+    console.error("Unable to load exercises:", rowsResult.error)
+    return {
+      error: "Exercițiile nu au putut fi încărcate.",
+      exercises: [],
+      solvedIds: new Set<string>(),
+    }
   }
 
-  const parsedExercises = rows.map(parseExercise)
+  const processingStart = performance.now()
+  const parsedExercises = rowsResult.rows.map(parseExercise)
   if (parsedExercises.some((exercise) => exercise === null)) {
     console.error("The exercises table contains rows with an invalid shape.")
     return {
@@ -139,7 +165,13 @@ export async function getExercises() {
   }
 
   const validExercises = parsedExercises.filter((exercise): exercise is Exercise => exercise !== null)
-  const progress = await getSolvedExerciseIds(userId, validExercises.map(({ id }) => id))
+  console.info(
+    `[exercise timings] Exercise data processing: ${(performance.now() - processingStart).toFixed(2)} ms`,
+  )
+  const progress = await getSolvedExerciseIds(
+    authResult.userId,
+    validExercises.map(({ id }) => id),
+  )
   if (progress.error) {
     return { error: progress.error, exercises: [], solvedIds: new Set<string>() }
   }

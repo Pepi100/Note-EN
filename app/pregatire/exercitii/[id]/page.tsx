@@ -49,6 +49,7 @@ export default async function ExerciseDetailPage({ params }: { params: { id: str
               <Badge variant="outline">Exercițiul #{exercise.exercise_number}</Badge>
               <Badge variant="outline">Clasa {exercise.grade}</Badge>
               <Badge variant="outline">{exercise.topic}</Badge>
+              <Badge variant="outline">{exercise.domain}</Badge>
               <Badge variant="outline">{exercise.chapter}</Badge>
             </div>
             <Badge variant={solved ? "default" : "secondary"} className="gap-1.5">
@@ -82,7 +83,6 @@ export default async function ExerciseDetailPage({ params }: { params: { id: str
             answerType={exercise.answer_type}
             options={options ?? []}
             optionsValid={exercise.answer_type !== "multiple_choice" || options?.length === 4}
-            initiallySolved={solved}
             canAnswer={Boolean(userId)}
           />
           <div className="flex flex-wrap gap-2 border-t pt-4">

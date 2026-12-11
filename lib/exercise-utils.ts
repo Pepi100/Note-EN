@@ -2,6 +2,7 @@ export interface Exercise {
   id: string
   exercise_number: number
   topic: string
+  domain: string
   chapter: string
   grade: number
   origin: string

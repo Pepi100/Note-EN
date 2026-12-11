@@ -54,13 +54,16 @@ function FilterSelect({
 export function ExerciseList({ exercises, solvedIds }: ExerciseListProps) {
   const solved = useMemo(() => new Set(solvedIds), [solvedIds])
   const [topic, setTopic] = useState("")
+  const [domain, setDomain] = useState("")
   const [grade, setGrade] = useState("")
   const [chapter, setChapter] = useState("")
   const [origin, setOrigin] = useState("")
   const [answerType, setAnswerType] = useState("")
+  const [sortOrder, setSortOrder] = useState("")
   const [page, setPage] = useState(1)
 
   const topics = useMemo(() => [...new Set(exercises.map(({ topic }) => topic))].sort(), [exercises])
+  const domains = useMemo(() => [...new Set(exercises.map(({ domain }) => domain))].sort(), [exercises])
   const grades = useMemo(
     () => [...new Set(exercises.map(({ grade }) => String(grade)))].sort((a, b) => Number(a) - Number(b)),
     [exercises],
@@ -77,24 +80,34 @@ export function ExerciseList({ exercises, solvedIds }: ExerciseListProps) {
   const filteredExercises = useMemo(
     () => exercises.filter((exercise) => (
       (!topic || exercise.topic === topic)
+      && (!domain || exercise.domain === domain)
       && (!grade || String(exercise.grade) === grade)
       && (!chapter || exercise.chapter === chapter)
       && (!origin || exercise.origin === origin)
       && (!answerType || exercise.answer_type === answerType)
     )),
-    [answerType, chapter, exercises, grade, origin, topic],
+    [answerType, chapter, domain, exercises, grade, origin, topic],
   )
-  const pageCount = Math.ceil(filteredExercises.length / pageSize)
+  const orderedExercises = useMemo(() => {
+    if (sortOrder !== "domain") return filteredExercises
+    return [...filteredExercises].sort((first, second) => (
+      first.domain.localeCompare(second.domain, "ro")
+      || first.exercise_number - second.exercise_number
+    ))
+  }, [filteredExercises, sortOrder])
+  const pageCount = Math.ceil(orderedExercises.length / pageSize)
   const currentPage = Math.min(page, Math.max(pageCount, 1))
-  const visibleExercises = filteredExercises.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+  const visibleExercises = orderedExercises.slice((currentPage - 1) * pageSize, currentPage * pageSize)
   const solvedCount = filteredExercises.filter(({ id }) => solved.has(id)).length
 
   const clearFilters = () => {
     setTopic("")
+    setDomain("")
     setGrade("")
     setChapter("")
     setOrigin("")
     setAnswerType("")
+    setSortOrder("")
     setPage(1)
   }
 
@@ -114,10 +127,26 @@ export function ExerciseList({ exercises, solvedIds }: ExerciseListProps) {
         </CardHeader>
         <CardContent className="space-y-5">
           <FilterSelect label="Subiect" value={topic} options={topics} onChange={updateFilter(setTopic)} />
+          <FilterSelect label="Domeniu" value={domain} options={domains} onChange={updateFilter(setDomain)} />
           <FilterSelect label="Clasă" value={grade} options={grades} onChange={updateFilter(setGrade)} />
           <FilterSelect label="Capitol" value={chapter} options={chapters} onChange={updateFilter(setChapter)} />
           <FilterSelect label="Origine" value={origin} options={origins} onChange={updateFilter(setOrigin)} />
           <FilterSelect label="Tipul răspunsului" value={answerType} options={answerTypes} onChange={updateFilter(setAnswerType)} />
+          <div className="space-y-2">
+            <label htmlFor="exercise-sort-order" className="text-sm font-medium">Sortare</label>
+            <select
+              id="exercise-sort-order"
+              value={sortOrder}
+              onChange={(event) => {
+                setSortOrder(event.target.value)
+                setPage(1)
+              }}
+              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+            >
+              <option value="">Implicită</option>
+              <option value="domain">Domeniu (A-Z)</option>
+            </select>
+          </div>
           <Button type="button" variant="outline" className="w-full" onClick={clearFilters}>
             Șterge filtrele
           </Button>
@@ -174,6 +203,7 @@ export function ExerciseList({ exercises, solvedIds }: ExerciseListProps) {
                         <h2 className="font-semibold">Exercițiul #{exercise.exercise_number}</h2>
                         <p className="text-sm text-muted-foreground">
                           Clasa {exercise.grade} <span aria-hidden="true">·</span> {exercise.topic}
+                          <span aria-hidden="true"> · </span>{exercise.domain}
                           <span aria-hidden="true"> · </span>{exercise.chapter}
                         </p>
                       </div>

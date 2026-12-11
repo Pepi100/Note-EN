@@ -68,7 +68,8 @@ export default function AdminExercisesPage() {
 
     const formData = new FormData(form)
     const payload = {
-      topic: formData.get("topic"),
+      topic: "Matematica",
+      domain: formData.get("domain"),
       chapter: formData.get("chapter"),
       grade: Number(formData.get("grade")),
       origin: formData.get("origin"),
@@ -133,8 +134,22 @@ export default function AdminExercisesPage() {
           <form className="space-y-5" onSubmit={handleSubmit}>
             <div className="grid gap-5 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="topic">Materie / subiect *</Label>
-                <Input id="topic" name="topic" maxLength={120} required />
+                <Label htmlFor="topic">Materie</Label>
+                <Input id="topic" value="Matematica" readOnly />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="domain">Domeniu *</Label>
+                <select
+                  id="domain"
+                  name="domain"
+                  defaultValue=""
+                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  required
+                >
+                  <option value="" disabled>Selectează domeniul</option>
+                  <option value="Algebră">Algebră</option>
+                  <option value="Geometrie">Geometrie</option>
+                </select>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="chapter">Capitol *</Label>
